@@ -1,2 +1,0 @@
-org.apache.storm.daemon.ui.UIHelpers
-org.apache.storm.redis.bolt.RedisFilterBolt
