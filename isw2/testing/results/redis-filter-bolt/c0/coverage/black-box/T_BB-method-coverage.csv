@@ -1,0 +1,7 @@
+﻿"Method","Descriptor","Metric","Covered","Missed","Total","Percent"
+"<init>","(Lorg/apache/storm/redis/common/config/JedisPoolConfig;Lorg/apache/storm/redis/common/mapper/RedisFilterMapper;)V","LINE","8","0","8","100"
+"<init>","(Lorg/apache/storm/redis/common/config/JedisPoolConfig;Lorg/apache/storm/redis/common/mapper/RedisFilterMapper;)V","BRANCH","4","0","4","100"
+"<init>","(Lorg/apache/storm/redis/common/config/JedisClusterConfig;Lorg/apache/storm/redis/common/mapper/RedisFilterMapper;)V","LINE","6","0","6","100"
+"process","(Lorg/apache/storm/tuple/Tuple;)V","LINE","18","11","29","62,07"
+"process","(Lorg/apache/storm/tuple/Tuple;)V","BRANCH","9","8","17","52,94"
+"declareOutputFields","(Lorg/apache/storm/topology/OutputFieldsDeclarer;)V","LINE","0","2","2","0"
