@@ -1,6 +1,8 @@
 package org.apache.storm.redis.bolt;
 
 import java.util.List;
+import java.util.Collections;
+import redis.clients.jedis.GeoCoordinate;
 
 import org.apache.storm.redis.common.config.JedisPoolConfig;
 import org.apache.storm.redis.common.container.JedisCommandsContainer;
@@ -112,6 +114,95 @@ class RedisFilterBoltBlackBoxTest {
         verify(collector).ack(input);
 
         verifyNoMoreInteractions(collector);
+    }
+
+
+    @Test
+    @DisplayName("RFB-BB-03 - Missing geospatial member")
+    void nullGeoCoordinateIsDiscarded() {
+
+        // ARRANGE
+
+        Tuple input = mock(Tuple.class);
+        JedisCommandsContainer redis = mock(JedisCommandsContainer.class);
+        OutputCollector collector = mock(OutputCollector.class);
+
+        RedisFilterBolt bolt = prepareGeoBolt(input, redis, collector);
+
+        // A non-empty list that represents member absence.
+        when(redis.geopos("veicoli-monitorati", "camion-12"))
+            .thenReturn(Collections.singletonList(null));
+
+        // ACT
+
+        bolt.process(input);
+
+        // ASSERT
+
+        verify(redis).geopos("veicoli-monitorati", "camion-12");
+        verify(collector).ack(input);
+        verifyNoMoreInteractions(collector);
+    }
+
+    @Test
+    @DisplayName("RFB-BB-04 - Existing geospatial member")
+    void validGeoCoordinateIsForwarded() {
+
+        // ARRANGE
+
+        Tuple input = mock(Tuple.class);
+        JedisCommandsContainer redis = mock(JedisCommandsContainer.class);
+        OutputCollector collector = mock(OutputCollector.class);
+
+        RedisFilterBolt bolt = prepareGeoBolt(input, redis, collector);
+
+        List<Object> values = List.of("camion-12", 80);
+        when(input.getValues()).thenReturn(values);
+
+        // Same list cardinality as BB-03, but valid content.
+        when(redis.geopos("veicoli-monitorati", "camion-12"))
+            .thenReturn(List.of(new GeoCoordinate(12.49, 41.89)));
+
+        // ACT
+
+        bolt.process(input);
+
+        // ASSERT
+
+        verify(redis).geopos("veicoli-monitorati", "camion-12");
+        verify(collector).emit(input, values);
+        verify(collector).ack(input);
+        verifyNoMoreInteractions(collector);
+    }
+
+    // Shared configuration for the two GEO test cases.
+    private RedisFilterBolt prepareGeoBolt(
+            Tuple input,
+            JedisCommandsContainer redis,
+            OutputCollector collector) {
+
+        RedisFilterMapper mapper = mock(RedisFilterMapper.class);
+        JedisPoolConfig config = mock(JedisPoolConfig.class);
+
+        when(mapper.getDataTypeDescription())
+            .thenReturn(new RedisDataTypeDescription(
+                RedisDataType.GEO,
+                "veicoli-monitorati"
+            ));
+
+        when(mapper.getKeyFromTuple(input))
+            .thenReturn("camion-12");
+
+        when(input.getValues())
+            .thenReturn(List.of("camion-12", 80));
+
+        RedisFilterBolt bolt =
+            spy(new RedisFilterBolt(config, mapper));
+
+        doReturn(redis).when(bolt).getInstance();
+        bolt.collector = collector;
+
+        return bolt;
     }
 
 }
