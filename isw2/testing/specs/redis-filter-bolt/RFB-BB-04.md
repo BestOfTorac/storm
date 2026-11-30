@@ -11,8 +11,8 @@ Member present.
 
 ## Selected Redis response
 
-Longitude: 12.49
-Latitude: 41.89
+Longitude: 13.361389338970184
+Latitude: 38.1155563954963
 
 A singleton list containing this coordinate.
 
@@ -119,3 +119,26 @@ geospatial calculations or the complete Storm lifecycle.
 ## Execution evidence
 
 results/redis-filter-bolt/c0/black-box/T_BB-04-tests.txt
+
+## Design revision
+
+The selected coordinate corresponds to a
+documented Redis GEOPOS response.
+
+This case represents the equivalence class
+of existing geographical members.
+
+Its complement is BB-03, where the returned
+list contains a null element.
+
+The fault hypothesis concerns incorrect
+identification of member presence.
+
+Coordinate magnitude is not part of the
+filtering decision.
+
+Reference:
+https://redis.io/docs/latest/commands/geopos/
+
+Revised evidence:
+results/redis-filter-bolt/c0/black-box/T_BB-design-revision.xml

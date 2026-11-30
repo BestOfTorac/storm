@@ -1,0 +1,3 @@
+﻿PROBE | A - Valid key | COMMAND CREATED
+PROBE | B - Null key | EXCEPTION | java.lang.NullPointerException | Cannot invoke "Object.toString()" because "key" is null
+PROBE | C - Empty key | COMMAND CREATED

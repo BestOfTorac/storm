@@ -1,107 +1,142 @@
-# RFB-BB-06 - Existing key but missing SET member
+# RFB-BB-06 - Member exists outside the configured SET
 
 ## Fault hypothesis
 
-The bolt incorrectly uses independent key existence
-instead of membership in the configured set.
+The bolt may incorrectly forward tuples based on
+independent key existence or membership in an
+unrelated Redis SET.
+
+## Redis state
+
+ordini-monitorati = {ordine-25}
+
+ordini-completati = {ordine-12}
+
+Independent string key ordine-12 exists.
 
 ## Selected combination
 
-Independent key exists: true.
-SET membership: false.
+A = No, B = Yes, C = Yes.
 
-## Selection rationale
-
-The identifier exists as a Redis key but does not
-belong to the configured set.
-
-An incorrect EXISTS-based implementation would
-forward the tuple instead of discarding it.
-
-## Expected outcome
+## Expected result
 
 - No emission.
 - Exactly one acknowledgement.
-- No failure or error reporting.
-## Testing technique
+- No failure.
+- No error reporting.
 
-Category Partition with multidimensional combinations.
+## Defect-detection rationale
 
-## Categories
+The selected input distinguishes membership in
+the configured SET from unrelated Redis state.
 
-1. Independent Redis key existence.
-2. Membership in the configured SET.
+## Functional requirement
 
-Both categories have true and false choices.
+Forward a tuple when its extracted identifier
+belongs to the SET identified by additionalKey.
+
+Independent key existence and membership in
+another SET must not determine the outcome.
+
+## Category Partition
+
+| Category | Choices |
+|---|---|
+| A: Membership in configured SET | Present, absent |
+| B: Membership in another SET | Present, absent |
+| C: Independent string key existence | Present, absent |
 
 ## Combination matrix
 
-| Key exists | Member exists | Expected | Selection |
-|---|---|---|---|
-| true | true | Forward | Not selected |
-| true | false | Discard | BB-06 |
-| false | true | Forward | BB-07 |
-| false | false | Discard | Not selected |
+| A | B | C | Expected | Selected case |
+|---|---|---|---|---|
+| No | No | No | Discard | - |
+| No | No | Yes | Discard | - |
+| No | Yes | No | Discard | - |
+| No | Yes | Yes | Discard | BB-06 |
+| Yes | No | No | Forward | BB-07 |
+| Yes | No | Yes | Forward | - |
+| Yes | Yes | No | Forward | - |
+| Yes | Yes | Yes | Forward | - |
 
-The selected combinations distinguish membership
-from independent key existence.
+## Selection rationale
 
-The other two combinations are feasible but would
-not expose a substitution of membership with
-independent key existence through the output.
+The selected combinations deliberately oppose
+membership in the configured SET to the other
+two properties.
 
-Complete combination coverage is not claimed.
+This makes incorrect filtering predicates
+observable through the collector.
 
-## Fixed input
+Both choices of each of the three categories
+are represented.
 
-| Parameter | Value |
-|---|---|
-| Redis type | SET |
-| Environment | Standalone |
-| Additional key | ordini-monitorati |
-| Member | ordine-12 |
-| Tuple | ["ordine-12", 3] |
+Complete multidimensional combination coverage
+is not claimed.
 
-The set name differs from the member identifier.
+## Fixed inputs
 
-The second payload value verifies preservation
-of the original tuple during forwarding.
+- Redis type: SET.
+- Deployment: standalone.
+- Configured SET: ordini-monitorati.
+- Other SET: ordini-completati.
+- Extracted identifier: ordine-12.
+- Tuple payload: ["ordine-12", 3].
+- Real JedisPoolConfig object.
 
 ## Boundary Value Analysis
 
 Not applicable to the boolean semantic choices.
 
-## Oracle sources
+## Test fixture
 
-Redis SISMEMBER:
-https://redis.io/docs/latest/commands/sismember/
+The Redis test double models a coherent state
+containing sets and independent string keys.
 
-Redis EXISTS:
-https://redis.io/docs/latest/commands/exists/
+EXISTS checks independent key existence.
+
+SISMEMBER evaluates membership in the requested
+SET and models WRONGTYPE for string keys.
+
+Operations outside the modeled interface produce
+an explicit fixture error instead of silently
+returning a Mockito default value.
+
+Such an error requires fixture analysis before
+being classified as a production defect.
+
+The actual RedisFilterBolt.process method executes.
+
+## Oracle
+
+The primary oracle observes collector behavior,
+including emission, acknowledgement, failure
+and error reporting.
+
+The exact internal Redis call sequence is not
+part of the oracle.
+
+Acknowledgement and anchoring expectations are
+supported by Storm semantics and C0 inspection.
+
+## References
 
 RedisFilterBolt public Javadoc.
 
-Storm acknowledgement documentation:
-https://storm.apache.org/releases/3.0.0/Guaranteeing-message-processing.html
+https://redis.io/docs/latest/commands/sismember/
+https://redis.io/docs/latest/commands/exists/
 
-Acknowledgement and anchoring details are
-confirmed by the C0 implementation.
+## Experimental context
 
-## Isolation
+Redis operations are simulated by a limited
+state-based test double.
 
-Mockito simulates the Redis container, mapper,
-tuple and collector.
-
-The real RedisFilterBolt.process method executes.
-
-The membership query is verified explicitly
-to prevent false positives caused by default
-Mockito return values.
-
-## Limitations
-
-No actual Redis server or Storm topology is tested.
+No Redis network connection is involved.
 
 ## Execution evidence
 
-results/redis-filter-bolt/c0/black-box/T_BB-07-tests.txt
+Original:
+results/redis-filter-bolt/c0/black-box/T_BB-07-tests.xml
+
+Revised:
+results/redis-filter-bolt/c0/black-box/T_BB-design-revision.xml

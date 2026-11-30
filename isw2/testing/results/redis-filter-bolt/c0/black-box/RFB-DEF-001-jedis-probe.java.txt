@@ -1,0 +1,50 @@
+﻿package org.apache.storm.redis.bolt;
+
+import org.junit.jupiter.api.Test;
+import redis.clients.jedis.ClusterCommandObjects;
+
+class JedisSetCommandProbeTest {
+
+    @Test
+    void inspectSetCommandConstruction() {
+
+        ClusterCommandObjects commands =
+            new ClusterCommandObjects();
+
+        observe(commands, "A - Valid key",
+            "ordini-monitorati");
+
+        observe(commands, "B - Null key",
+            null);
+
+        observe(commands, "C - Empty key",
+            "");
+    }
+
+    private void observe(
+            ClusterCommandObjects commands,
+            String scenario,
+            String key) {
+
+        try {
+
+            commands.sismember(key, "ordine-12");
+
+            System.out.println(
+                "PROBE | " + scenario
+                + " | COMMAND CREATED"
+            );
+
+        } catch (RuntimeException e) {
+
+            System.out.println(
+                "PROBE | " + scenario
+                + " | EXCEPTION | "
+                + e.getClass().getName()
+                + " | " + e.getMessage()
+            );
+
+            e.printStackTrace(System.out);
+        }
+    }
+}

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Collections;
 import redis.clients.jedis.GeoCoordinate;
 
+import org.apache.storm.redis.common.config.JedisClusterConfig;
 import org.apache.storm.redis.common.config.JedisPoolConfig;
 import org.apache.storm.redis.common.container.JedisCommandsContainer;
 import org.apache.storm.redis.common.mapper.RedisDataTypeDescription;
@@ -162,7 +163,7 @@ class RedisFilterBoltBlackBoxTest {
 
         // Same list cardinality as BB-03, but valid content.
         when(redis.geopos("veicoli-monitorati", "camion-12"))
-            .thenReturn(List.of(new GeoCoordinate(12.49, 41.89)));
+            .thenReturn(List.of(new GeoCoordinate(13.361389338970184, 38.1155563954963)));
 
         // ACT
 
@@ -214,7 +215,7 @@ class RedisFilterBoltBlackBoxTest {
         // ARRANGE
 
         RedisFilterMapper mapper = mock(RedisFilterMapper.class);
-        JedisPoolConfig config = mock(JedisPoolConfig.class);
+        JedisPoolConfig config = new JedisPoolConfig.Builder().setHost("127.0.0.1").setPort(6379).build();
 
         when(mapper.getDataTypeDescription())
             .thenReturn(new RedisDataTypeDescription(
@@ -230,54 +231,111 @@ class RedisFilterBoltBlackBoxTest {
 
 
     @Test
-    @DisplayName("RFB-BB-06 - Existing key but missing SET member")
+    @DisplayName("RFB-BB-06 - Member exists outside the configured SET")
     void existingKeyDoesNotImplySetMembership() {
 
         // ARRANGE
         Tuple input = mock(Tuple.class);
-        JedisCommandsContainer redis = mock(JedisCommandsContainer.class);
         OutputCollector collector = mock(OutputCollector.class);
 
-        RedisFilterBolt bolt = prepareSetBolt(input, redis, collector);
+        JedisCommandsContainer redis = redisSetState(
+            java.util.Map.of(
+                "ordini-monitorati", java.util.Set.of("ordine-25"),
+                "ordini-completati", java.util.Set.of("ordine-12")
+            ),
+            java.util.Set.of("ordine-12")
+        );
 
-        when(redis.exists("ordine-12")).thenReturn(true);
-
-        when(redis.sismember("ordini-monitorati", "ordine-12"))
-            .thenReturn(false);
+        RedisFilterBolt bolt =
+            prepareSetBolt(input, redis, collector);
 
         // ACT
         bolt.process(input);
 
         // ASSERT
-        verify(redis).sismember("ordini-monitorati", "ordine-12");
         verify(collector).ack(input);
         verifyNoMoreInteractions(collector);
     }
 
     @Test
-    @DisplayName("RFB-BB-07 - SET member without independent key")
+    @DisplayName("RFB-BB-07 - Member exists only in the configured SET")
     void setMemberDoesNotRequireIndependentKey() {
 
         // ARRANGE
         Tuple input = mock(Tuple.class);
-        JedisCommandsContainer redis = mock(JedisCommandsContainer.class);
         OutputCollector collector = mock(OutputCollector.class);
 
-        RedisFilterBolt bolt = prepareSetBolt(input, redis, collector);
+        JedisCommandsContainer redis = redisSetState(
+            java.util.Map.of(
+                "ordini-monitorati", java.util.Set.of("ordine-12"),
+                "ordini-completati", java.util.Set.of("ordine-25")
+            ),
+            java.util.Set.of()
+        );
 
-        when(redis.exists("ordine-12")).thenReturn(false);
-
-        when(redis.sismember("ordini-monitorati", "ordine-12"))
-            .thenReturn(true);
+        RedisFilterBolt bolt =
+            prepareSetBolt(input, redis, collector);
 
         // ACT
         bolt.process(input);
 
         // ASSERT
-        verify(redis).sismember("ordini-monitorati", "ordine-12");
         verify(collector).emit(input, List.of("ordine-12", 3));
         verify(collector).ack(input);
         verifyNoMoreInteractions(collector);
+    }
+
+    /**
+     * Limited state-based Redis test double.
+     */
+    private JedisCommandsContainer redisSetState(
+            java.util.Map<String, java.util.Set<String>> sets,
+            java.util.Set<String> stringKeys) {
+
+        return mock(JedisCommandsContainer.class, invocation -> {
+
+            String command = invocation.getMethod().getName();
+
+            if ("exists".equals(command)) {
+
+                String key = invocation.getArgument(0);
+
+                java.util.Objects.requireNonNull(key);
+
+                return sets.containsKey(key)
+                    || stringKeys.contains(key);
+            }
+
+            if ("sismember".equals(command)) {
+
+                String key = invocation.getArgument(0);
+                String member = invocation.getArgument(1);
+
+                java.util.Objects.requireNonNull(key);
+                java.util.Objects.requireNonNull(member);
+
+                if (stringKeys.contains(key)) {
+                    throw new redis.clients.jedis.exceptions.JedisDataException(
+                        "WRONGTYPE Operation against a key holding the wrong kind of value"
+                    );
+                }
+
+                return sets.getOrDefault(
+                    key, java.util.Set.of()
+                ).contains(member);
+            }
+
+            if (invocation.getMethod().getDeclaringClass()
+                    == Object.class) {
+                return org.mockito.Answers.RETURNS_DEFAULTS
+                    .answer(invocation);
+            }
+
+            throw new AssertionError(
+                "Unsupported operation in Redis test fixture: "
+                + command
+            );
+        });
     }
 
     private RedisFilterBolt prepareSetBolt(
@@ -286,7 +344,12 @@ class RedisFilterBoltBlackBoxTest {
             OutputCollector collector) {
 
         RedisFilterMapper mapper = mock(RedisFilterMapper.class);
-        JedisPoolConfig config = mock(JedisPoolConfig.class);
+
+        JedisPoolConfig config =
+            new JedisPoolConfig.Builder()
+                .setHost("127.0.0.1")
+                .setPort(6379)
+                .build();
 
         when(mapper.getDataTypeDescription())
             .thenReturn(new RedisDataTypeDescription(
@@ -307,6 +370,27 @@ class RedisFilterBoltBlackBoxTest {
         bolt.collector = collector;
 
         return bolt;
+    }
+
+    @Test
+    @DisplayName("RFB-BB-08 - Cluster SET requires additional key")
+    void clusterSetWithoutAdditionalKeyIsRejected() {
+
+        // ARRANGE
+
+        RedisFilterMapper mapper = mock(RedisFilterMapper.class);
+        JedisClusterConfig config = new JedisClusterConfig.Builder().setNodes(java.util.Set.of(new java.net.InetSocketAddress("127.0.0.1", 7000))).build();
+
+        when(mapper.getDataTypeDescription())
+            .thenReturn(new RedisDataTypeDescription(
+                RedisDataType.SET,
+                null
+            ));
+
+        // ACT + ASSERT
+
+        assertThrows(IllegalArgumentException.class,
+            () -> new RedisFilterBolt(config, mapper));
     }
 
 }

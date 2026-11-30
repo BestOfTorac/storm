@@ -1,0 +1,8 @@
+-------------------------------------------------------------------------------
+Test set: org.apache.storm.redis.bolt.RedisFilterBoltBlackBoxTest
+-------------------------------------------------------------------------------
+Tests run: 8, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 1.607 s <<< FAILURE! -- in org.apache.storm.redis.bolt.RedisFilterBoltBlackBoxTest
+org.apache.storm.redis.bolt.RedisFilterBoltBlackBoxTest.clusterSetWithoutAdditionalKeyIsRejected -- Time elapsed: 0.043 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3234)
+	at org.apache.storm.redis.bolt.RedisFilterBoltBlackBoxTest.clusterSetWithoutAdditionalKeyIsRejected(RedisFilterBoltBlackBoxTest.java:331)

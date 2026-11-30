@@ -144,3 +144,22 @@ cluster behavior or Redis communication.
 ## Execution evidence
 
 results/redis-filter-bolt/c0/black-box/T_BB-05-tests.txt
+## Fixture revision
+
+The original configuration mock was replaced
+with a real configuration object built through
+the public Builder API.
+
+The mapper remains mocked.
+
+This revision removes the configuration mock
+as a potential confounding factor.
+
+The original assertion is unchanged.
+
+Revised execution evidence:
+results/redis-filter-bolt/c0/black-box/T_BB-08-revised-tests.xml
+
+The exact rejection timing and exception type
+are consistency expectations, not explicit
+public contractual guarantees.
