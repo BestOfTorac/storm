@@ -1,0 +1,8 @@
+org.apache.storm.redis.bolt.RedisRandomFixture.create(int,boolean)
+org.apache.storm.redis.bolt.RedisRandomFixture.tuple()
+org.apache.storm.redis.bolt.RedisRandomFixture.declarer()
+org.apache.storm.redis.bolt.RedisRandomFixture.emitted(org.apache.storm.redis.bolt.RedisFilterBolt)
+org.apache.storm.redis.bolt.RedisRandomFixture.acknowledged(org.apache.storm.redis.bolt.RedisFilterBolt)
+org.apache.storm.redis.bolt.RedisRandomFixture.failed(org.apache.storm.redis.bolt.RedisFilterBolt)
+org.apache.storm.redis.bolt.RedisFilterBolt.process(org.apache.storm.tuple.Tuple)
+org.apache.storm.redis.bolt.RedisFilterBolt.declareOutputFields(org.apache.storm.topology.OutputFieldsDeclarer)
